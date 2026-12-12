@@ -81,10 +81,9 @@ def _match_teacher(name_or_id: str, teachers: List[Teacher]) -> Optional[Teacher
 
 class AdaptionService:
     """Orchestrates Adaption Responses API + file_search with resilient local fallbacks."""
-
     def __init__(self) -> None:
         self.api_key = os.getenv("ADAPTION_API_KEY", "").strip()
-        self.model = os.getenv("ADAPTION_MODEL", "qwen3.5-397b").strip() or "qwen3.5-397b"
+        self.model = os.getenv("ADAPTION_MODEL", "gemma-4-26b-a4b-it").strip() or "gemma-4-26b-a4b-it"
         self.rules_model = os.getenv("ADAPTION_RULES_MODEL", "").strip() or self.model
         self.handover_dataset_id = os.getenv("ADAPTION_HANDOVER_DATASET_ID", "").strip()
         self._client = None
@@ -92,8 +91,13 @@ class AdaptionService:
 
         if self.api_key and Adaption is not None:
             try:
-                self._client = Adaption(api_key=self.api_key)
-            except Exception:
+                self._client = Adaption(
+                    api_key=self.api_key,
+                    timeout=20.0,
+                    max_retries=0,
+                )
+            except Exception as exc:
+                print(f"[AdaptionService] Client init failed: {exc}")
                 self._client = None
 
     @property
@@ -142,6 +146,8 @@ class AdaptionService:
                     model=self.rules_model,
                     instructions=instructions,
                     input=prompt,
+                    temperature=0.1,
+                    max_output_tokens=600,
                 )
                 raw = getattr(resp, "output_text", "") or str(resp)
                 parsed = _extract_json_object(raw)
@@ -178,8 +184,8 @@ class AdaptionService:
                         notes=str(parsed.get("notes", "Parsed using Adaption AI.")),
                         source="adaption",
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[AdaptionService] parse_leave_message failed, using fallback: {exc}")
 
         return self._fallback_parse_leave_message(message, teachers, cfg, default_day)
 
@@ -327,47 +333,54 @@ class AdaptionService:
     ) -> Tuple[HandoverPlan, bool]:
         """Generate a 40-min classroom handover card via Adaption file_search or local CSV/fallback."""
         if self._client is not None:
-            try:
-                instructions = (
-                    "You are an Indian school academic coordinator creating a 40-minute zero-prep "
-                    "backup classroom handover card for a substitute teacher. Return ONLY valid JSON with keys: "
-                    '{"warm_up":"5-min starter","core_activity":"25-min classroom activity","exit_ticket":"10-min wrap-up","whatsapp_message":"concise polite WhatsApp message"}.'
-                )
-                prompt = (
-                    f"Class: {slot.class_name}\n"
-                    f"Subject: {slot.subject}\n"
-                    f"Chapter: {slot.current_chapter or slot.subject + ' Revision'}\n"
-                    f"Day & Period: {slot.day}, Period {slot.period}\n"
-                    f"Absent Teacher: {slot.teacher_name}\n"
-                    f"Substitute Teacher: {substitute_name}\n"
-                    "Ground the activities in standard NCERT/CBSE syllabus topics for this chapter."
-                )
-                kwargs: Dict[str, Any] = {
-                    "model": self.model,
-                    "instructions": instructions,
-                    "input": prompt,
-                }
-                if self.handover_dataset_id:
-                    kwargs["tools"] = [
-                        {"type": "file_search", "dataset_ids": [self.handover_dataset_id]}
-                    ]
-                elif self.model.startswith("stack:"):
-                    kwargs["tools"] = [{"type": "file_search"}]
+            instructions = (
+                "You are an Indian school academic coordinator creating a 40-minute zero-prep "
+                "backup classroom handover card for a substitute teacher. Return ONLY valid JSON with keys: "
+                '{"warm_up":"5-min starter","core_activity":"25-min classroom activity","exit_ticket":"10-min wrap-up","whatsapp_message":"concise polite WhatsApp message"}.'
+            )
+            prompt = (
+                f"Class: {slot.class_name}\n"
+                f"Subject: {slot.subject}\n"
+                f"Chapter: {slot.current_chapter or slot.subject + ' Revision'}\n"
+                f"Day & Period: {slot.day}, Period {slot.period}\n"
+                f"Absent Teacher: {slot.teacher_name}\n"
+                f"Substitute Teacher: {substitute_name}\n"
+                "Ground the activities in standard NCERT/CBSE syllabus topics for this chapter."
+            )
+            base_kwargs: Dict[str, Any] = {
+                "model": self.model,
+                "instructions": instructions,
+                "input": prompt,
+                "temperature": 0.3,
+                "max_output_tokens": 550,
+            }
 
-                resp = self._client.responses.create(**kwargs)
-                raw = getattr(resp, "output_text", "") or str(resp)
-                parsed = _extract_json_object(raw)
-                return (
-                    HandoverPlan(
-                        warm_up=str(parsed["warm_up"]),
-                        core_activity=str(parsed["core_activity"]),
-                        exit_ticket=str(parsed["exit_ticket"]),
-                        whatsapp_message=str(parsed["whatsapp_message"]),
-                    ),
-                    True,
-                )
-            except Exception:
-                pass
+            attempts: List[Dict[str, Any]] = []
+            if self.handover_dataset_id:
+                attempts.append({
+                    **base_kwargs,
+                    "tools": [{"type": "file_search", "dataset_ids": [self.handover_dataset_id]}],
+                })
+            elif self.model.startswith("stack:"):
+                attempts.append({**base_kwargs, "tools": [{"type": "file_search"}]})
+            attempts.append(base_kwargs)
+
+            for idx, kwargs in enumerate(attempts):
+                try:
+                    resp = self._client.responses.create(**kwargs)
+                    raw = getattr(resp, "output_text", "") or str(resp)
+                    parsed = _extract_json_object(raw)
+                    return (
+                        HandoverPlan(
+                            warm_up=str(parsed["warm_up"]),
+                            core_activity=str(parsed["core_activity"]),
+                            exit_ticket=str(parsed["exit_ticket"]),
+                            whatsapp_message=str(parsed["whatsapp_message"]),
+                        ),
+                        True,
+                    )
+                except Exception as exc:
+                    print(f"[AdaptionService] handover attempt {idx + 1} failed: {exc}")
 
         # Seed CSV curriculum match fallback
         grade_match = re.search(r"\d+", slot.class_name)
