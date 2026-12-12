@@ -1,0 +1,12 @@
+{
+    "rewrites": [
+        {
+            "source": "/health",
+            "destination": "https://entetutors.onrender.com/health"
+        },
+        {
+            "source": "/api/:path*",
+            "destination": "https://entetutors.onrender.com/api/:path*"
+        }
+    ]
+}
