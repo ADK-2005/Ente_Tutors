@@ -73,6 +73,9 @@ def main() -> None:
     run = client.autoscientist.create(
         dataset_id=leave_id,
         target_win_rate=0.85,
+        augmentation_domain_rows=1000,   # Synthetic Indian school leave-parsing rows
+        augmentation_general_rows=400,   # General diversity rows to prevent overfitting
+        max_iterations=2,                # Keeps runtime fast for the hackathon window
     )
     run_id = getattr(run, "id", None) or getattr(run, "run_id", None)
     print(f"   -> AutoScientist Run ID: {run_id}")
