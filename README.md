@@ -1,7 +1,7 @@
 # Ente Tutors ("My Teachers")
 
 > **Conflict-Free School Timetables & 7:45 AM Substitution Desk**  
-> Built for **Rack It Up 2026** (Student Life & Learning • Best Use of Adaption • Best Build with OxCode)  
+> Built for **Rack It Up 2026** (AI for Everyday India • Best Use of Adaption • Best Build with OxCode)  
 > **Live App:** [https://ente-tutors.vercel.app](https://ente-tutors.vercel.app) • **Backend API:** [https://entetutors.onrender.com](https://entetutors.onrender.com)
 
 Ente Tutors solves the two most painful operational workflows for Indian school teachers and academic coordinators:
