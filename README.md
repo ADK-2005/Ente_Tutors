@@ -129,7 +129,10 @@ Open `http://localhost:5173`, click **Load Sample School**, and generate a confl
   - Root Directory: `frontend`
   - Routing: Same-origin `/api/*` rewrite in `frontend/vercel.json` proxying to Render (prevents ad-blocker interference).
 
+---
 
-  
 ## License
-Built for **Rack It Up 2026**.
+
+© 2026 Ente Tutors. All rights reserved.
+
+Built for **Rack It Up 2026** (Student Life & Learning • Best Use of Adaption • Best Build with OxCode).
