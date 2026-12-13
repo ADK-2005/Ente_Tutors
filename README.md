@@ -1,7 +1,8 @@
 # Ente Tutors ("My Teachers")
 
 > **Conflict-Free School Timetables & 7:45 AM Substitution Desk**  
-> Built for **Rack It Up 2026** (Student Life & Learning • Best Use of Adaption • Best Build with OxCode)
+> Built for **Rack It Up 2026** (Student Life & Learning • Best Use of Adaption • Best Build with OxCode)  
+> **Live App:** [https://ente-tutors.vercel.app](https://ente-tutors.vercel.app) • **Backend API:** [https://entetutors.onrender.com](https://entetutors.onrender.com)
 
 Ente Tutors solves the two most painful operational workflows for Indian school teachers and academic coordinators:
 1. **Master Timetable Setting:** Generates a 100% clash-free weekly timetable in milliseconds using **Google OR-Tools CP-SAT**, enforcing blocked slots, daily teacher caps, and burnout protection.
@@ -19,6 +20,20 @@ flowchart LR
     AI --> DATA["Layer 5: Adaptive Data CSVs & AutoScientist"]
     AI -.->|Zero-downtime fallback| FALLBACK["Deterministic Local Parser & Seed CSVs"]
 ```
+
+---
+
+## Verified Adaption AI & AutoScientist Results
+
+| Component | Purpose | Verified Artifact / Metric |
+| :--- | :--- | :--- |
+| **Live Production Inference** | Real-time Manglish/Hinglish leave parsing & handover generation | `gemma-4-26b-a4b-it` (~0.57s latency) |
+| **Grounded Lesson Retrieval** | Adaption `file_search` over CBSE/NCERT backup lesson plans | Dataset ID: `347f4522-c421-4ab8-91dc-38f2a5b07966` |
+| **Clean On-Domain Dataset** | 1,230 synthetic leave-rule rows (`similar_rows` from 30 seed rules `eac89f1b-8040-4ba3-9bb4-a11c80cb945a`) | Dataset ID: `752b7d16-1aee-4c1e-a060-acc983a91aa6` |
+| **AutoScientist Specialist SFT** | Exportable 4B specialist model for private school / edge hosting | Run ID: `19763d7a-7bcf-4d63-8fc1-0b415723696f` |
+
+- **Win Rate Lift:** **10% (base) → 91% (adapted)** (+81 percentage points)
+- **Convergence:** Validation loss dropped cleanly from **~2.6 → ~0.12** after auditing general-pool drift from our initial run (`ae1754f3-5609-4aec-b8ca-9d76601fe83d`, `85.1%`) and retraining strictly on 1,230 on-domain synthetic rows.
 
 ---
 
@@ -54,6 +69,7 @@ flowchart LR
     │   │   ├── SubstitutionDesk.jsx
     │   │   └── HandoverModal.jsx
     │   └── App.jsx
+    ├── vercel.json                 # Same-origin /api/* rewrite to Render backend
     └── package.json
 ```
 
@@ -98,17 +114,22 @@ Open `http://localhost:5173`, click **Load Sample School**, and generate a confl
    python scripts/train_adaption.py
    ```
 3. Copy the printed `ADAPTION_HANDOVER_DATASET_ID` into `backend/.env` (and Render environment variables).
-4. Optionally set `ADAPTION_MODEL` to your Inference Stack slug (`stack:...`) or hosted model (`qwen3.5-397b`), and `ADAPTION_RULES_MODEL` to your AutoScientist fine-tuned model ID.
+4. Optionally set `ADAPTION_MODEL` to your hosted model (`gemma-4-26b-a4b-it`) or Inference Stack slug (`stack:...`), and `ADAPTION_RULES_MODEL` to your AutoScientist fine-tuned model ID.
 
 ---
 
-## Free Deployment (Vercel + Render)
+## Live Deployment (Vercel + Render)
 
-- **Backend (Render Free Web Service):**
+- **Backend (Render Web Service — `https://entetutors.onrender.com`):**
   - Root Directory: `backend`
   - Build Command: `pip install -r requirements.txt`
   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
-  - Env Vars: `ADAPTION_API_KEY`, `ADAPTION_MODEL`, `ADAPTION_HANDOVER_DATASET_ID`
-- **Frontend (Vercel Hobby Tier):**
+  - Env Vars: `ADAPTION_API_KEY`, `ADAPTION_MODEL=gemma-4-26b-a4b-it`, `ADAPTION_HANDOVER_DATASET_ID=347f4522-c421-4ab8-91dc-38f2a5b07966`
+- **Frontend (Vercel — `https://ente-tutors.vercel.app`):**
   - Root Directory: `frontend`
-  - Env Var: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
+  - Routing: Same-origin `/api/*` rewrite in `frontend/vercel.json` proxying to Render (prevents ad-blocker interference).
+
+
+  
+## License
+Built for **Rack It Up 2026**.
