@@ -135,4 +135,4 @@ Open `http://localhost:5173`, click **Load Sample School**, and generate a confl
 
 © 2026 Ente Tutors. All rights reserved.
 
-Built for **Rack It Up 2026** (Student Life & Learning • Best Use of Adaption • Best Build with OxCode).
+Built for **Rack It Up 2026** (AI for Everyday India • Best Use of Adaption • Best Build with OxCode).
